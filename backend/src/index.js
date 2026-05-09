@@ -1,45 +1,31 @@
+import dotenv from "dotenv";
 import express from "express";
 import cors from "cors";
-import { dbHealth } from "./db.js";
-import { runMigrations } from "./migrate.js";
-import { authRouter } from "./auth/authRoutes.js";
+import advisoryRoutes from "./routes/advisoryRoutes.js";
+import authRoutes from "./routes/authRoutes.js";
+import farmerRoutes from "./routes/farmerRoutes.js";
 
-await runMigrations().catch((err) => console.error("[migrate]", err));
+dotenv.config();
 
 const app = express();
-const PORT = Number(process.env.PORT) || 3001;
 
-app.use(cors({ origin: true }));
+// Middleware
+app.use(cors());
 app.use(express.json());
 
-/**
- * GET /api/health — liveness + optional PostgreSQL check.
- */
-app.get("/api/health", async (_req, res) => {
-  const db = await dbHealth();
-  res.json({
-    status: "ok",
-    service: "agri-genz-api",
-    postgres: db.ok ? "connected" : "not_configured",
-    ...(db.detail ? { postgres_detail: db.detail } : {}),
-  });
+// Health Check
+app.get("/api/health", (req, res) => {
+  res
+    .status(200)
+    .json({ status: "OK", message: "Kebele SMS System is running" });
 });
 
-/**
- * GET /api/v1/landing — optional server-driven USSD hints.
- */
-app.get("/api/v1/landing", (_req, res) => {
-  res.json({
-    ussdCodePlaceholder: "*___#",
-    partnerMessage:
-      "USSD short codes are assigned per district. Your cooperative registers the active code.",
-    updatedAt: new Date().toISOString(),
-  });
-});
+// Routes
+app.use("/api/advisories", advisoryRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/farmers", farmerRoutes);
 
-/** Pages 2–3 — SMS OTP registration & login (JWT session). */
-app.use("/api/v1/auth", authRouter);
-
+const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  console.log(`API listening on http://localhost:${PORT}`);
+  console.log(`Server is running on port ${PORT}`);
 });
